@@ -40,20 +40,21 @@ class BluHomeConnectServer:
         encrypted_data = base64.b64decode(b_value.replace(";", "="), altchars="-_")
         version = self._extract_version(s_value)
         shell.parse(encrypted_data, timestamp, version, version)
-        return web.Response()
+        return web.Response(text="OK")
 
     async def blu_home_control(self, request):
         s_value = request.rel_url.query["s"]
         shell = self._select_shell(s_value)
-        comfort_level = 5
-        operation_mode = 1
-        if shell:
-            comfort_level = shell.comfort_level() or comfort_level
-            operation_mode = shell.operation_mode() or operation_mode
-        else:
+        if not shell:
             _LOGGER.warning("Could not find shell for serial number derived from %s", s_value)
-        response = f"heart__beat11{comfort_level}{operation_mode}\n"
-        return web.Response(text=response)
+            return web.Response(text="OK")
+        # Some Wi-Fi firmware (2.09) beeps on every "heart__beat" reply,
+        # so only send it when a setting was changed in Home Assistant.
+        command = shell.pop_pending_command()
+        if not command:
+            return web.Response(text="OK")
+        comfort_level, operation_mode = command
+        return web.Response(text=f"heart__beat11{comfort_level}{operation_mode}\n")
 
     def _extract_version(self, s):
         return s.split("y")[1]
@@ -176,8 +177,8 @@ class FreeAirConnectShell:
     def comfort_level(self):
         return self._fac._comfort_level
 
-    def operation_mode(self):
-        return self._fac._operation_mode
+    def pop_pending_command(self):
+        return self._fac.pop_pending_command()
 
     async def set_comfort_level(self, value):
         l = lambda: self._fac.set_comfort_level(value)

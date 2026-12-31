@@ -429,6 +429,8 @@ class Connect:
         self._session.headers.update(_DEFAULT_HEADERS)
         self._comfort_level = None
         self._operation_mode = None
+        # server mode: a change made here that the device has not fetched yet
+        self._command_pending = False
 
     @property
     def fetchtime(self):
@@ -519,13 +521,13 @@ class Connect:
         else:
             self._error_text = {}
 
-        if self._comfort_level is None:
+        if self._command_pending:
+            self._fad.set_comfort_level(self._comfort_level)
+            self._fad.set_operation_mode(self._operation_mode)
+        else:
+            # follow settings changed on the unit itself
             self._comfort_level = self._fad.comfort_level
-        self._fad.set_comfort_level(self._comfort_level)
-
-        if self._operation_mode is None:
             self._operation_mode = self._fad.operation_mode
-        self._fad.set_operation_mode(self._operation_mode)
 
         return self._fad
 
@@ -574,7 +576,9 @@ class Connect:
         if self._fad:
             self._fad.set_comfort_level(comfort_level)
             self._fad.set_operation_mode(operation_mode)
-        if not self._server_mode:
+        if self._server_mode:
+            self._command_pending = True
+        else:
             data = {
                 "serialnumber": self._serial_no,
                 "CL": comfort_level,
@@ -582,3 +586,10 @@ class Connect:
             }
             r = self._session.post(f"{_BASE_URL}/button.php", data=data)
             r.raise_for_status()
+
+    def pop_pending_command(self):
+        """Return (comfort_level, operation_mode) once after a change, else None."""
+        if not self._command_pending:
+            return None
+        self._command_pending = False
+        return self._comfort_level, self._operation_mode
