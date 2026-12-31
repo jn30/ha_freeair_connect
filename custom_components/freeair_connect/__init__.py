@@ -6,6 +6,7 @@ import voluptuous as vol
 from aiohttp import web
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.helpers import device_registry
 from homeassistant.helpers.dispatcher import dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 
@@ -108,10 +109,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             server = BluHomeConnectServer(hass, port)
             await server.start_server()
             hass.data[f"{DOMAIN}_server_started"] = True
-    else:
-        await hass.async_add_executor_job(shell._fac.fetch)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    if not server_mode:
+
+        async def _first_fetch():
+            # The cloud can be slow, so don't hold up the start of Home Assistant.
+            await hass.async_add_executor_job(shell._fetch)
+            # firmware versions are only known after the first fetch
+            device_registry.async_get(hass).async_get_or_create(
+                config_entry_id=entry.entry_id, **shell.device_info
+            )
+
+        entry.async_create_background_task(hass, _first_fetch(), f"{DOMAIN} first fetch {serial_no}")
 
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
 
@@ -202,7 +213,7 @@ class FreeAirConnectShell:
         # The device registry requires hw_version to be a string
         # (non-string values stop working in Home Assistant 2026.12).
         board_version = getattr(self.data, "board_version", None)
-        return {
+        info = {
             "identifiers": {(DOMAIN, self.serial_no)},
             "name": f"freeAir {self.serial_no}",
             "manufacturer": "bluMartin",
@@ -212,3 +223,5 @@ class FreeAirConnectShell:
             "hw_version": str(board_version) if board_version is not None else None,
             "configuration_url": f"https://freeair-connect.de/?serialnumber={self.serial_no}",
         }
+        # None would overwrite the value already stored in the device registry
+        return {key: value for key, value in info.items() if value is not None}
