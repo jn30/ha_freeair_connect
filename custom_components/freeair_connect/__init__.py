@@ -5,9 +5,6 @@ from datetime import datetime, timedelta
 import voluptuous as vol
 from aiohttp import web
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import (ATTR_CONFIGURATION_URL, ATTR_HW_VERSION,
-                                 ATTR_IDENTIFIERS, ATTR_MANUFACTURER,
-                                 ATTR_MODEL, ATTR_NAME, ATTR_SW_VERSION)
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers.dispatcher import dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
@@ -206,12 +203,12 @@ class FreeAirConnectShell:
         # (non-string values stop working in Home Assistant 2026.12).
         board_version = getattr(self.data, "board_version", None)
         return {
-            ATTR_IDENTIFIERS: {(DOMAIN, self.serial_no)},
-            ATTR_NAME: f"freeAir {self.serial_no}",
-            ATTR_MANUFACTURER: "bluMartin",
-            ATTR_MODEL: "freeAir",
+            "identifiers": {(DOMAIN, self.serial_no)},
+            "name": f"freeAir {self.serial_no}",
+            "manufacturer": "bluMartin",
+            "model": "freeAir",
             # "entry_type": DeviceEntryType.SERVICE,
-            ATTR_SW_VERSION: getattr(self.data, "version", None),
-            ATTR_HW_VERSION: str(board_version) if board_version is not None else None,
-            ATTR_CONFIGURATION_URL: f"https://freeair-connect.de/?serialnumber={self.serial_no}",
+            "sw_version": getattr(self.data, "version", None),
+            "hw_version": str(board_version) if board_version is not None else None,
+            "configuration_url": f"https://freeair-connect.de/?serialnumber={self.serial_no}",
         }

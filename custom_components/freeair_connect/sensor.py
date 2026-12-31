@@ -2,7 +2,7 @@ import logging
 
 from homeassistant.components.sensor import (SensorDeviceClass, SensorEntity,
                                              SensorStateClass)
-from homeassistant.const import (CONCENTRATION_PARTS_PER_MILLION, PERCENTAGE,
+from homeassistant.const import (PERCENTAGE,
                                  REVOLUTIONS_PER_MINUTE,
                                  SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
                                  UnitOfPower, UnitOfPressure,
@@ -13,6 +13,15 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 
 from .const import CONF_SERIAL_NO, DOMAIN, UPDATE_SENSORS_SIGNAL
+
+try:
+    from homeassistant.const import UnitOfRatio
+
+    PARTS_PER_MILLION = UnitOfRatio.PARTS_PER_MILLION
+except ImportError:  # older Home Assistant versions
+    from homeassistant.const import CONCENTRATION_PARTS_PER_MILLION
+
+    PARTS_PER_MILLION = CONCENTRATION_PARTS_PER_MILLION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,7 +113,7 @@ ENTITY_LIST = [
     ),
     SensorSpec(
         id="co2_extract",
-        uom=CONCENTRATION_PARTS_PER_MILLION,
+        uom=PARTS_PER_MILLION,
         device_class=SensorDeviceClass.CO2,
         state_class=SensorStateClass.MEASUREMENT,
     ),
